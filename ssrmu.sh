@@ -871,7 +871,7 @@ Download_SSR(){
 	if ! grep -q "collections.MutableMapping = collections.abc.MutableMapping" "${ssr_folder}/shadowsocks/lru_cache.py"; then
 		sed -i '/^import collections$/a import collections.abc\ncollections.MutableMapping = collections.abc.MutableMapping' "${ssr_folder}/shadowsocks/lru_cache.py"
 	fi
-	python -c "from shadowsocks import lru_cache" || { echo -e "${Error} Python兼容性检查失败 !"; exit 1; }
+	PYTHONPATH="${ssr_folder}" python -c "from shadowsocks import lru_cache" || { echo -e "${Error} Python兼容性检查失败 !"; exit 1; }
 	cd "shadowsocksr"
 	cp "${ssr_folder}/config.json" "${config_user_file}"
 	cp "${ssr_folder}/mysql.json" "${ssr_folder}/usermysql.json"
