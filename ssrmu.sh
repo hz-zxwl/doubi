@@ -822,15 +822,22 @@ Modify_config_all(){
 	Modify_config_forbid
 }
 Check_python(){
-	python_ver=`python -h`
-	if [[ -z ${python_ver} ]]; then
-		echo -e "${Info} 没有安装Python，开始安装..."
-		if [[ ${release} == "centos" ]]; then
+	if [[ ${release} == "centos" ]]; then
+		python_ver=`python -h 2>&1`
+		if [[ -z ${python_ver} ]]; then
+			echo -e "${Info} 没有安装Python，开始安装..."
 			yum install -y python
-		else
-			apt-get install -y python
+		fi
+	else
+		if ! command -v python >/dev/null 2>&1; then
+			echo -e "${Info} 安装 Python 3..."
+			apt-get install -y python3
+		fi
+		if [[ -x /usr/bin/python3 ]] && ! command -v python >/dev/null 2>&1; then
+			ln -sf /usr/bin/python3 /usr/bin/python
 		fi
 	fi
+	command -v python >/dev/null 2>&1 || { echo -e "${Error} Python 命令不可用 !"; exit 1; }
 }
 Centos_yum(){
 	yum update
@@ -853,16 +860,18 @@ Debian_apt(){
 # 下载 ShadowsocksR
 Download_SSR(){
 	cd "/usr/local"
-	wget -N --no-check-certificate "https://github.com/hz-zxwl/shadowsocksr/archive/manyuser.zip"
-	#git config --global http.sslVerify false
-	#env GIT_SSL_NO_VERIFY=true git clone -b manyuser https://github.com/hz-zxwl/shadowsocksr.git
-	#[[ ! -e ${ssr_folder} ]] && echo -e "${Error} ShadowsocksR服务端 下载失败 !" && exit 1
-	[[ ! -e "manyuser.zip" ]] && echo -e "${Error} ShadowsocksR服务端 压缩包 下载失败 !" && rm -rf manyuser.zip && exit 1
-	unzip "manyuser.zip"
-	[[ ! -e "/usr/local/shadowsocksr-manyuser/" ]] && echo -e "${Error} ShadowsocksR服务端 解压失败 !" && rm -rf manyuser.zip && exit 1
-	mv "/usr/local/shadowsocksr-manyuser/" "/usr/local/shadowsocksr/"
-	[[ ! -e "/usr/local/shadowsocksr/" ]] && echo -e "${Error} ShadowsocksR服务端 重命名失败 !" && rm -rf manyuser.zip && rm -rf "/usr/local/shadowsocksr-manyuser/" && exit 1
-	rm -rf manyuser.zip
+	wget -N --no-check-certificate "https://github.com/hz-zxwl/shadowsocksr/archive/debian12.zip"
+	[[ ! -e "debian12.zip" ]] && echo -e "${Error} ShadowsocksR服务端 压缩包下载失败 !" && exit 1
+	unzip -o "debian12.zip"
+	[[ ! -e "/usr/local/shadowsocksr-debian12/" ]] && echo -e "${Error} ShadowsocksR服务端 解压失败 !" && rm -f debian12.zip && exit 1
+	mv "/usr/local/shadowsocksr-debian12/" "/usr/local/shadowsocksr/"
+	[[ ! -e "/usr/local/shadowsocksr/" ]] && echo -e "${Error} ShadowsocksR服务端 重命名失败 !" && rm -f debian12.zip && exit 1
+	rm -f debian12.zip
+	# Python 3.10+ removed collections.MutableMapping; restore the alias for this legacy SSR code.
+	if ! grep -q "collections.MutableMapping = collections.abc.MutableMapping" "${ssr_folder}/shadowsocks/lru_cache.py"; then
+		sed -i '/^import collections$/a import collections.abc\ncollections.MutableMapping = collections.abc.MutableMapping' "${ssr_folder}/shadowsocks/lru_cache.py"
+	fi
+	python -c "from shadowsocks import lru_cache" || { echo -e "${Error} Python兼容性检查失败 !"; exit 1; }
 	cd "shadowsocksr"
 	cp "${ssr_folder}/config.json" "${config_user_file}"
 	cp "${ssr_folder}/mysql.json" "${ssr_folder}/usermysql.json"
